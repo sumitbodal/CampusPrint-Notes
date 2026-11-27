@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+backend/local_data.json
+backend/local_uploads/
+backend/.aws-sam/
+*.zip

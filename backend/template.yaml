@@ -1,0 +1,136 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CampusPrint & Notes - Python 3.12 AWS Free Tier Serverless Backend
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 256
+    Runtime: python3.12
+
+Resources:
+  CampusFilesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - GET
+              - PUT
+              - HEAD
+            AllowedOrigins:
+              - '*'
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: AutoExpireTempPrintUploads
+            Prefix: print-jobs/
+            Status: Enabled
+            ExpirationInDays: 7
+
+  CampusDataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  CampusHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  CampusApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: lambda_function.lambda_handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref CampusDataTable
+          BUCKET_NAME: !Ref CampusFilesBucket
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CampusDataTable
+        - S3CrudPolicy:
+            BucketName: !Ref CampusFilesBucket
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /health
+            Method: GET
+        PresignUpload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /presign
+            Method: POST
+        ListJobs:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /jobs
+            Method: GET
+        CreateJob:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /jobs
+            Method: POST
+        UpdateJob:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /jobs/{id}
+            Method: PATCH
+        ListNotes:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /notes
+            Method: GET
+        CreateNote:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /notes
+            Method: POST
+        PurchaseNote:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref CampusHttpApi
+            Path: /notes/{id}/purchase
+            Method: POST
+
+Outputs:
+  ApiEndpoint:
+    Description: Paste this URL into the CampusPrint AWS Config modal
+    Value: !Sub 'https://${CampusHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  BucketName:
+    Description: S3 Bucket storing print PDFs and notes
+    Value: !Ref CampusFilesBucket
+  TableName:
+    Description: DynamoDB table storing print jobs and notes
+    Value: !Ref CampusDataTable

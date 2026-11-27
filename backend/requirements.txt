@@ -1,0 +1,4 @@
+# Pure Python standard library is used for local_server.py and pricing.py (0 MB extra installs).
+# AWS Lambda Python 3.12 includes boto3 by default.
+# Uncomment boto3 below only if you want to import lambda_function.py locally:
+# boto3>=1.35.0
